@@ -1,0 +1,9 @@
+[package]
+name = "encoder"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+miette = { version = "7.6.0", features = ["fancy"] }
+wit-component = "0.262.0"

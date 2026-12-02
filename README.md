@@ -18,6 +18,58 @@ Afterward, **flatkvm** and **agent** keep the communication open to notify about
 
 [![Video](https://img.youtube.com/vi/K_FizklyrKs/maxresdefault.jpg)](https://youtu.be/K_FizklyrKs)
 
+
+
+# What changed in this fork (LosOS)
+
+**Rust 2024.** Every crate is `edition = "2024"`; built on rustc ≥ 1.85
+(1.99 tested). Official `cargo update` + `cargo fix --edition`; git deps
+pinned to explicit revs; committed `Cargo.lock`. No downgrades. `cargo fmt`
+clean. See `docs/pm-plugin.md`.
+
+**Host refactor.** `flatkvm run` no longer spawns `qemu-system-x86_64` and no
+longer opens a QMP socket. It creates a **per-app auto-managed machine** on
+libvirt (`virsh`, `qemu:///system`, pm-compatible domain shape) named
+`flatkvm-<app-id>`, then talks to the guest over the **vsock guest-agent
+channel** libvirt provides (`org.qemu.guest_agent.0`) plus flatkvm's existing
+agent channel (`org.flatkvm.port.0`, virtio-serial relayed to a host Unix
+socket). App-id validation, virtio-9p shares (`/var/lib/flatpak` ro,
+`~/.local/share/flatpak` ro, optional public/download), clipboard/D-Bus relay
+and the agent protocol are preserved. Create/start/shutdown/teardown are
+invisible; **no shared or default app VM; no user-managed VMs**; nothing
+unprivileged-user-session QEMU. No `QemuRunner::run()`, no QMP, no dead
+QEMU-spawning code. (See `docs/pm-plugin.md` for a reconciliation note on
+user-session QEMU vs LosOS system libvirt + vsock.)
+
+**pm `machine-plugin`.** `pm-plugin/` is a separate cargo workspace producing
+`libvirt.wasm`, a drop-in **replacement** for pm's `libvirt` component. No WIT
+changes; `launchers = ["virsh"]`; only generated domain XML is extended
+(flatkvm 9p + `org.flatkvm.port.0` + `org.qemu.guest_agent.0` + vsock/waypipe
+for `flatkvm-*`; pm base vsock/guest-agent kept; `pm:plugin/host.log` only;
+no WASI). `pm-plugin/build.sh`; `encoder/`. Sign/install into
+`$XDG_CONFIG_HOME/pm/plugins/libvirt.wasm` (`pm sign`, `pm trust`,
+`--allow-unsigned-plugins` for dev). **Replace** pm's libvirt; pm asks only
+the first machine-plugin. See `pm-plugin/README.md`.
+
+**waypipe-over-vsock.** Reused from LosOS Desktop (not wayland-satellite):
+no emulated screen, virtio-vsock port 7350, guest `waypipe --vsock -s 2:7350
+server`, LosOS `waypipe client`. pm base already does this for LosOS
+machines; flatkvm keeps it.
+
+**Nix.** Flatkvm itself shipped no Nix before; added `flake.nix` +
+`nix/pm-plugin.nix` exposing `packages.<system>.pm-plugin` installing
+`share/pm/plugins/libvirt.wasm`. Consumer seam = LosOS
+`nixos/pkgs/pm-plugins.nix`; existing shared `flatpak` machine untouched;
+**not** editing the Desktop repo; **not** building Nix here. Rollback in
+`pm-plugin/README.md`.
+
+**Status.** Beta; not externally audited; lightweight checks only; what is
+unverified: `docs/pm-plugin.md`.
+
+**License.** GPL-3.0. Original Copyright (C) 2019 Sergio Lopez
+<slp@sinrega.org>; retains `LICENSE`. `pm-plugin/` includes GPL-3.0-only
+code copied/adapted from pm (`plugins/libvirt`, `wit/plugin.wit`, `encoder`).
+
 # Known issues
  
  - **If enabled, all clipboard contents of the Host are shared with the VM**: Automatic clipboard sharing implies that all contents of the Host are sent to the VM, and viceversa, which is a significant breach in the isolation. Ideally, clipboard sharing should be on-demand, probably provided by some D-Bus service, and integrated in the UI.

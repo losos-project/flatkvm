@@ -1,0 +1,39 @@
+#!/bin/sh
+# flatpak shim for flatkvm. NOT a symlink.
+# Only `flatpak run APPID [args...]` is forwarded to `flatkvm run APPID [args...]`.
+# Every other `flatpak` subcommand passes through to the real `flatpak`.
+# Place this `flatpak` earlier in PATH than the real flatpak; real flatpak is
+# found at $FLATKVM_REAL_FLATPAK, else by scanning PATH and skipping this
+# shim's directory. Nothing here wires PATH or edits LosOS packaging.
+set -eu
+
+self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+find_real_flatpak() {
+    if [ "${FLATKVM_REAL_FLATPAK:-}" ]; then
+        printf '%s\n' "$FLATKVM_REAL_FLATPAK"
+        return 0
+    fi
+    oldifs=$IFS
+    IFS=:
+    for d in $PATH; do
+        [ -n "$d" ] || d=.
+        [ -x "$d/flatpak" ] || continue
+        if [ "$(CDPATH= cd -- "$d" 2>/dev/null && pwd)" = "$self_dir" ]; then
+            continue
+        fi
+        printf '%s\n' "$d/flatpak"
+        IFS=$oldifs
+        return 0
+    done
+    IFS=$oldifs
+    echo "flatpak shim: real flatpak not found" >&2
+    return 1
+}
+
+if [ "${1:-}" = "run" ]; then
+    shift
+    exec env FLATKVM_REAL_FLATPAK="$(find_real_flatpak)" flatkvm run "$@"
+fi
+
+exec "$(find_real_flatpak)" "$@"
