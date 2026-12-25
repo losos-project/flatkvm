@@ -30,8 +30,12 @@ use std::process::Command;
 use derisk_libvirt::{Connection, Domain, Start};
 use flatkvm_qemu::runner::QemuSharedDir;
 
+mod config;
+mod name;
 mod xml;
 
+pub use config::{DataDisk, MachineConfig};
+pub use name::{domain_name, sanitize_app_id};
 pub use xml::domain_xml;
 
 /// The flatkvm agent's virtio-serial port name, relayed by libvirt as a host
@@ -44,51 +48,6 @@ pub const GUEST_AGENT_CHANNEL_NAME: &str = "org.qemu.guest_agent.0";
 
 /// XML namespace pm uses in a machine's `<metadata>`; flatkvm shares the host.
 pub const FLATKVM_XMLNS: &str = "https://losos-project.github.io/xmlns/flatkvm/1";
-
-/// Which disk holds the app's data.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DataDisk {
-    /// The per-app disk that is kept between runs.
-    Persistent,
-    /// A disk made for this run and removed with the machine's work directory.
-    Volatile,
-}
-
-impl From<bool> for DataDisk {
-    fn from(volatile: bool) -> Self {
-        if volatile {
-            Self::Volatile
-        } else {
-            Self::Persistent
-        }
-    }
-}
-
-/// Everything needed to define one per-app machine.
-pub struct MachineConfig {
-    /// libvirt domain name; sanitized app-unique name.
-    pub name: String,
-    /// Original Flatpak app id.
-    pub app: String,
-    /// Read-only root filesystem template (qcow2/raw).
-    pub template: PathBuf,
-    /// Persistent per-app data disk (qcow2).
-    pub app_disk: PathBuf,
-    /// Transient working directory for the temporary root overlay and sockets.
-    pub work_dir: PathBuf,
-    pub vcpu_num: u32,
-    pub ram_mb: u32,
-    pub network: bool,
-    pub audio: bool,
-    pub virgl: bool,
-    /// Whether the per-app data disk outlives the machine.
-    pub data: DataDisk,
-    /// Path the flatkvm agent channel Unix socket is bound to.
-    pub agent_sock_path: PathBuf,
-    /// Path the QEMU guest-agent channel Unix socket is bound to.
-    pub guest_agent_sock_path: PathBuf,
-    pub flatpak_uid: u32,
-}
 
 /// A machine created on libvirt; dropped state is torn down by the caller.
 pub struct Machine {
@@ -184,28 +143,4 @@ fn run_checked(program: &str, args: &[&str]) -> io::Result<()> {
             "{program} {args:?} exited with {status}"
         )))
     }
-}
-
-/// Flatpak app id with any branch/arch suffix (`app/branch`, `app//arch`)
-/// stripped; app-id validation itself is done separately against Flatpak.
-#[must_use]
-pub fn sanitize_app_id(appname: &str) -> String {
-    match appname.find('/') {
-        Some(i) => appname[..i].to_string(),
-        None => appname.to_string(),
-    }
-}
-
-/// libvirt domain name for a per-app machine: `flatkvm-` + sanitized app id.
-#[must_use]
-pub fn domain_name(app: &str) -> String {
-    let mut out = String::from("flatkvm-");
-    for c in app.chars() {
-        if c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' {
-            out.push(c);
-        } else {
-            out.push('-');
-        }
-    }
-    out
 }

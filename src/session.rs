@@ -1,6 +1,8 @@
 //! The Debian-template run: one app in its own machine, with the clipboard,
 //! notifications and shutdown relayed between the host and the guest.
 
+mod agent;
+mod notifications;
 mod prepare;
 mod relay;
 
@@ -15,7 +17,8 @@ use flatkvm_qemu::agent::AgentHost;
 use flatkvm_qemu::runner::QemuSharedDir;
 use log::{debug, error, info};
 
-use crate::{FLATKVM_RUN_DIR, get_keyboard_layout, verify_flatpak_app};
+use crate::FLATKVM_RUN_DIR;
+use crate::host::{get_keyboard_layout, verify_flatpak_app};
 use relay::{ClipboardMode, Relay};
 
 /// The run's options, read from the command line when asked for.
