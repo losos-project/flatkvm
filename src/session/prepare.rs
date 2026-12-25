@@ -9,9 +9,10 @@ use flatkvm::machine;
 use flatkvm_qemu::runner::{QemuSharedDir, QemuSharedDirType};
 
 use super::Session;
+use crate::host::{current_uid, get_xdg_directory};
 use crate::{
     DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_DATA, FLATKVM_APP_DIR, FLATPAK_APP_DIR, FLATPAK_SYSTEM_DIR,
-    FLATPAK_USER_DIR, get_xdg_directory,
+    FLATPAK_USER_DIR,
 };
 
 impl Session<'_> {
@@ -91,7 +92,7 @@ impl Session<'_> {
             data: machine::DataDisk::from(self.flag("volatile")),
             agent_sock_path: self.agent_sock().into(),
             guest_agent_sock_path: self.guest_agent_sock().into(),
-            flatpak_uid: crate::current_uid(),
+            flatpak_uid: current_uid(),
         }
     }
 }

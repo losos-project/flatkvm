@@ -97,8 +97,8 @@ code copied/adapted from pm (`plugins/libvirt`, `wit/plugin.wit`, `encoder`).
 # Line limit
 
 No source file may pass 200 lines. `bun tools/check-lines/check-lines.ts` fails a
-new file over the limit, and `src/main.rs`, which is listed in
-`tools/check-lines/line-limit.json`, if it grows. After splitting it by purpose,
+new file over the limit, and a longer file that is listed in
+`tools/check-lines/line-limit.json`, if it grows. After splitting one by purpose,
 run it with `--update` to write the shorter length down.
 
 # Tests and CI

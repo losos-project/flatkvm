@@ -16,7 +16,8 @@ use flatkvm_qemu::clipboard::{ClipboardListener, ClipboardMessage};
 use log::{debug, error};
 use x11_clipboard::Clipboard;
 
-use crate::{AgentListener, relay_dbus_notification};
+use super::agent::AgentListener;
+use super::notifications::relay_dbus_notification;
 
 #[derive(Eq, PartialEq)]
 pub enum ClipboardMode {
